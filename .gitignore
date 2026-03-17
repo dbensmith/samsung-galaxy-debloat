@@ -1,0 +1,12 @@
+# PowerShell
+.logs/
+*.log
+*.tmp
+*.bak
+
+# ADB
+adb.exe
+adb-fastboot/
+
+# VS Code
+.vscode/
