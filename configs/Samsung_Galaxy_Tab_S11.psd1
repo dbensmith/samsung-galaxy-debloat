@@ -31,11 +31,13 @@
         }
 
         # Samsung Free / Social
-        @{
-            Name = 'com.samsung.android.fmm'
-            Action = 'Disable'
-            Justification = 'Samsung Free / TV Plus integration.'
-        }
+        # Excluded: com.samsung.android.fmm is Find My Mobile (lost-device tracking),
+        # not Samsung Free / TV Plus integration. See docs/galaxy-tab-s11.md.
+        # @{
+        #     Name = 'com.samsung.android.fmm'
+        #     Action = 'Disable'
+        #     Justification = 'Samsung Free / TV Plus integration.'
+        # }
         @{
             Name = 'com.facebook.services'
             Action = 'Uninstall'

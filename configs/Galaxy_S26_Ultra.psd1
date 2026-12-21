@@ -53,11 +53,13 @@
             Action = 'Disable'
             Justification = 'Bixby Voice is not used.'
         }
-        @{
-            Name = 'com.samsung.android.visionintelligence'
-            Action = 'Disable'
-            Justification = 'Bixby Vision is not used.'
-        }
+        # Excluded: com.samsung.android.visionintelligence is listed under Do Not Touch
+        # (On-Device AI) in docs/galaxy-s26-ultra.md.
+        # @{
+        #     Name = 'com.samsung.android.visionintelligence'
+        #     Action = 'Disable'
+        #     Justification = 'Bixby Vision is not used.'
+        # }
         @{
             Name = 'com.samsung.android.aremoji'
             Action = 'Uninstall'

@@ -3,19 +3,19 @@
     Automates the debloating of Samsung Galaxy devices using .psd1 configuration files.
 
 .DESCRIPTION
-    This script connects to a Samsung Galaxy device (Phone, Watch, or Tablet) via ADB 
-    and applies a debloat configuration. It can uninstall or disable packages 
+    This script connects to a Samsung Galaxy device (Phone, Watch, or Tablet) via ADB
+    and applies a debloat configuration. It can uninstall or disable packages
     and configure system settings like animation scaling.
 
 .PARAMETER ConfigPath
     The path to the .psd1 configuration file for the device.
 
 .PARAMETER DryRun
-    If set, the script will only output the commands that would be executed 
+    If set, the script will only output the commands that would be executed
     without actually running them.
 
 .EXAMPLE
-    .\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 -DryRun
+    .\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 -DryRun
 #>
 
 Param(
@@ -64,29 +64,29 @@ Write-Host "Connected Devices Found: $($Devices.Count)"
 Write-Host "`n--- Processing Packages ---" -ForegroundColor Yellow
 foreach ($Pkg in $Config.Packages) {
     $ActionStr = ""
-    $AdbCmd = ""
+    $AdbArgs = @()
 
     if ($Pkg.Action -eq "Uninstall") {
         $ActionStr = "Uninstalling"
-        $AdbCmd = "shell pm uninstall --user 0 $($Pkg.Name)"
+        $AdbArgs = @("shell", "pm", "uninstall", "--user", "0", $Pkg.Name)
     } elseif ($Pkg.Action -eq "Disable") {
         $ActionStr = "Disabling"
-        $AdbCmd = "shell pm disable-user --user 0 $($Pkg.Name)"
+        $AdbArgs = @("shell", "pm", "disable-user", "--user", "0", $Pkg.Name)
     } else {
         Write-Warning "Unknown action '$($Pkg.Action)' for package $($Pkg.Name). Skipping."
         continue
     }
 
-    Write-Host "$ActionStr: $($Pkg.Name)"
+    Write-Host "${ActionStr}: $($Pkg.Name)"
     if ($VerboseOutput -or $true) {
         Write-Host "   Justification: $($Pkg.Justification)" -ForegroundColor Gray
     }
 
     if ($DryRun) {
-        Write-Host "   [DRY RUN] adb $AdbCmd" -ForegroundColor DarkGray
+        Write-Host "   [DRY RUN] adb $($AdbArgs -join ' ')" -ForegroundColor DarkGray
     } else {
         try {
-            $Result = adb $AdbCmd 2>&1
+            $Result = adb @AdbArgs 2>&1
             if ($Result -match "Success") {
                 Write-Host "   SUCCESS" -ForegroundColor Green
             } else {
@@ -101,7 +101,7 @@ foreach ($Pkg in $Config.Packages) {
 # 4. Process Settings
 if ($Config.Settings) {
     Write-Host "`n--- Processing Settings ---" -ForegroundColor Yellow
-    
+
     # Animation Scaling
     if ($Config.Settings.AnimationScaling) {
         $Scales = $Config.Settings.AnimationScaling
