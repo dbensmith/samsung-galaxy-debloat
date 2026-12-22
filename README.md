@@ -8,23 +8,20 @@ Debloat presets, PowerShell runner, and device guides for Samsung Galaxy devices
 
 ## Apply Changes
 
-### Option 1: Automated Shizuku + Canta Setup (Recommended on Android 17)
+### Option 1: Bootstrap Shizuku + Canta (Recommended on Android 17)
 
 Android 17 blocks `adb shell pm uninstall --user 0` on system apps (`Failure [only root can delete system app for a particular user]`). Canta uses Shizuku to run user-0 uninstalls through `IPackageManager.deletePackageAsUser()`.
 
-Run [`Invoke-SamsungGalaxyDebloat.ps1`](Invoke-SamsungGalaxyDebloat.ps1) with `-SetupCanta` to:
-
-1. Download and install the latest [`thedjchi/Shizuku`](https://github.com/thedjchi/Shizuku) and [`samolego/Canta`](https://github.com/samolego/Canta) APKs (verifies Canta's SHA-256 checksum when `SHA256SUMS.txt` is published).
-2. Start Shizuku via ADB (`sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh`).
-3. Push the device's Canta JSON preset to `/sdcard/Download/` and copy it to your clipboard.
-4. Launch Canta.
+1. Bootstrap the device with [`Initialize-SamsungGalaxyDebloat.ps1`](Initialize-SamsungGalaxyDebloat.ps1) (installs the latest [`thedjchi/Shizuku`](https://github.com/thedjchi/Shizuku) and [`samolego/Canta`](https://github.com/samolego/Canta) if missing, verifies Canta's SHA-256 checksum when `SHA256SUMS.txt` is published, and starts Shizuku).
+2. Run [`Invoke-SamsungGalaxyDebloat.ps1`](Invoke-SamsungGalaxyDebloat.ps1). For configs with `PresetPath`, it verifies Shizuku and Canta are installed and Shizuku is running (failing with instructions to run `Initialize-SamsungGalaxyDebloat.ps1` if not), stages the preset JSON on `/sdcard/Download/` and the clipboard, and launches Canta.
 
 ```powershell
-# Dry run (no downloads or device changes)
-.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 -SetupCanta -DryRun
+# 1. Bootstrap Shizuku + Canta on the device (skip reinstall if already present; pass -Force to reinstall)
+.\Initialize-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 -DryRun
+.\Initialize-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1
 
-# Install Shizuku + Canta, start Shizuku, stage preset, and launch Canta
-.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 -SetupCanta
+# 2. Verify prerequisites, stage preset, and open Canta
+.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1
 ```
 
 Canta does not expose a CLI or intent API to import or apply presets headlessly. After Canta opens, select **Presets** > **`+`** > **Import** > **Import from Clipboard**, review the matched packages, and apply.
@@ -47,11 +44,11 @@ adb -s <serial> shell pm disable-user --user 0 <package>
 adb -s <serial> shell pm uninstall --user 0 <package>
 ```
 
-### Option 3: PowerShell Runner (Direct ADB Mode)
+### Option 3: PowerShell Runner (`-DirectAdb` Mode)
 
-Run [`Invoke-SamsungGalaxyDebloat.ps1`](Invoke-SamsungGalaxyDebloat.ps1) without `-SetupCanta` to apply packages directly via ADB. Always run `-DryRun` first.
+Run [`Invoke-SamsungGalaxyDebloat.ps1`](Invoke-SamsungGalaxyDebloat.ps1) with `-DirectAdb` to apply packages directly via ADB without requiring Shizuku or Canta. Always run `-DryRun` first.
 
-For S26 Ultra and Tab S11, the `.psd1` configs load their package list directly from `presets/*.json` via `PresetPath` (single source of truth) and default to `-PackageAction Disable` for Android 17 compatibility. For Watch Ultra (Wear OS), packages remain in `configs/Samsung_Galaxy_Watch_Ultra.psd1`.
+For S26 Ultra and Tab S11, the `.psd1` configs load their package list directly from `presets/*.json` via `PresetPath` (single source of truth) and default to `-PackageAction Disable` for Android 17 compatibility. For Watch Ultra (Wear OS), packages remain in `configs/Samsung_Galaxy_Watch_Ultra.psd1` and direct ADB mode is used automatically.
 
 Prerequisites:
 
@@ -60,11 +57,11 @@ Prerequisites:
 - **PowerShell 5.1+** (uses `Import-PowerShellDataFile`)
 
 ```powershell
-# Dry run
-.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 -DryRun
+# Dry run (no Shizuku/Canta required)
+.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 -DirectAdb -DryRun
 
 # Apply (defaults to Disable for Canta presets; pass -PackageAction Uninstall on older Android)
-.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1
+.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 -DirectAdb
 ```
 
 ## Reverting Changes
