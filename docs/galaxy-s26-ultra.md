@@ -30,11 +30,18 @@ adb -s <serial> shell pm enable <package>
 adb -s <serial> shell cmd package install-existing <package>
 ```
 
-### Option 3: PowerShell Runner (Legacy)
+### Option 3: PowerShell Runner
 
-The Canta JSON preset is the single source of truth. [`configs/Galaxy_S26_Ultra.psd1`](../configs/Galaxy_S26_Ultra.psd1) is kept for reference with `com.samsung.android.visionintelligence` excluded.
+[`configs/Galaxy_S26_Ultra.psd1`](../configs/Galaxy_S26_Ultra.psd1) points directly to [`presets/Galaxy_S26_Ultra.json`](../presets/Galaxy_S26_Ultra.json) via `PresetPath`, so there is only one package list to maintain.
 
 ```powershell
+# Install thedjchi/Shizuku + Canta, start Shizuku, stage preset, and open Canta
+.\Invoke-SamsungGalaxyDebloat.ps1 `
+  -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 `
+  -SetupCanta `
+  -DryRun
+
+# Or apply the preset directly via ADB (defaults to Disable for Android 17)
 .\Invoke-SamsungGalaxyDebloat.ps1 `
   -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 `
   -DryRun

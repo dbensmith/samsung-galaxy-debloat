@@ -36,9 +36,16 @@ adb -s <serial> shell cmd package install-existing <package>
 
 ### Option 3: PowerShell Runner
 
-Run [`Invoke-SamsungGalaxyDebloat.ps1`](../Invoke-SamsungGalaxyDebloat.ps1) with [`configs/Samsung_Galaxy_Tab_S11.psd1`](../configs/Samsung_Galaxy_Tab_S11.psd1) (`com.samsung.android.fmm` is commented out):
+[`configs/Samsung_Galaxy_Tab_S11.psd1`](../configs/Samsung_Galaxy_Tab_S11.psd1) points directly to [`presets/Samsung_Galaxy_Tab_S11.json`](../presets/Samsung_Galaxy_Tab_S11.json) via `PresetPath` (`com.samsung.android.fmm` is excluded).
 
 ```powershell
+# Install thedjchi/Shizuku + Canta, start Shizuku, stage preset, and open Canta
+.\Invoke-SamsungGalaxyDebloat.ps1 `
+  -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 `
+  -SetupCanta `
+  -DryRun
+
+# Or apply the preset directly via ADB (defaults to Disable for Android 17)
 .\Invoke-SamsungGalaxyDebloat.ps1 `
   -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 `
   -DryRun
