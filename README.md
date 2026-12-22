@@ -1,58 +1,88 @@
-# Samsung Galaxy Debloat Tool (2026 Edition)
+# Samsung Galaxy Debloat
 
-A PowerShell-based tool to debloat Samsung Galaxy devices (S26 Ultra, Galaxy Watch Ultra, Tab S11) using native PowerShell data files (.psd1) for configuration.
+Debloat presets, PowerShell runner, and device guides for Samsung Galaxy devices:
 
-## Features
-- **Native PowerShell Configs**: Uses .psd1 files that support inline and block comments for documenting justifications for removal.
-- **Multi-Device Support**: Pre-configured for Galaxy S26 Ultra, Watch Ultra, and Tab S11.
-- **ADB Integration**: Uses ADB (Android Debug Bridge) to uninstall/disable system packages and configure global settings.
-- **Dry Run Support**: Safety first. Test your configurations before applying them.
+- [Galaxy S26 Ultra](docs/galaxy-s26-ultra.md) — Canta JSON preset (single source of truth), package rationale, and Do Not Touch exclusions for Android 17 / One UI 9.0
+- [Galaxy Tab S11](docs/galaxy-tab-s11.md) — Canta JSON preset, package list, animation settings, and Find My Mobile exclusion
+- [Galaxy Watch Ultra](docs/galaxy-watch-ultra.md) — Wireless ADB commands, package list, and animation settings
 
-## Prerequisites
-1.  **ADB Installed**: Ensure `adb` is in your PATH.
-2.  **Developer Options**: Enable "USB Debugging" (or "Wireless Debugging") on your Samsung device.
-3.  **PowerShell 5.1+**: Uses `Import-PowerShellDataFile` for secure parsing.
+## Apply Changes
 
-## Usage
+### Option 1: Bootstrap Shizuku + Canta (Recommended on Android 17)
 
-### 1. View Available Configs
-Browse the `configs/` directory to see the available device profiles.
+Android 17 blocks `adb shell pm uninstall --user 0` on system apps (`Failure [only root can delete system app for a particular user]`). Canta uses Shizuku to run user-0 uninstalls through `IPackageManager.deletePackageAsUser()`.
 
-### 2. Run a Dry Run
-Always run a dry run first to see what packages will be removed and what settings will be changed.
+1. Bootstrap the device with [`Initialize-SamsungGalaxyDebloat.ps1`](Initialize-SamsungGalaxyDebloat.ps1) (installs the latest [`thedjchi/Shizuku`](https://github.com/thedjchi/Shizuku) and [`samolego/Canta`](https://github.com/samolego/Canta) if missing, verifies Canta's SHA-256 checksum when `SHA256SUMS.txt` is published, and starts Shizuku).
+2. Run [`Invoke-SamsungGalaxyDebloat.ps1`](Invoke-SamsungGalaxyDebloat.ps1). For configs with `PresetPath`, it verifies Shizuku and Canta are installed and Shizuku is running (failing with instructions to run `Initialize-SamsungGalaxyDebloat.ps1` if not), stages the preset JSON on `/sdcard/Download/` and the clipboard, and launches Canta.
+
 ```powershell
-.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 -DryRun
-```
+# 1. Bootstrap Shizuku + Canta on the device (skip reinstall if already present; pass -Force to reinstall)
+.\Initialize-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1 -DryRun
+.\Initialize-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1
 
-### 3. Apply Changes
-Once verified, run without the `-DryRun` switch.
-```powershell
+# 2. Verify prerequisites, stage preset, and open Canta
 .\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Galaxy_S26_Ultra.psd1
 ```
 
-## Configuration Format
-Configurations are written as PowerShell hashtables in `.psd1` files. This allows you to include comments to explain *why* a package is being removed.
+Canta does not expose a CLI or intent API to import or apply presets headlessly. After Canta opens, select **Presets** > **`+`** > **Import** > **Import from Clipboard**, review the matched packages, and apply.
 
-Example:
+Available presets:
+
+- [`presets/Galaxy_S26_Ultra.json`](presets/Galaxy_S26_Ultra.json)
+- [`presets/Samsung_Galaxy_Tab_S11.json`](presets/Samsung_Galaxy_Tab_S11.json)
+
+### Option 2: Direct ADB or `rish`
+
+1. Run `adb devices -l` to get `<serial>`, or set `ANDROID_SERIAL`.
+2. Run the required command below. Inside `rish`, omit `adb -s <serial> shell`.
+
+```bash
+# Disable a system package for user 0 (works on Android 17)
+adb -s <serial> shell pm disable-user --user 0 <package>
+
+# Uninstall a package for user 0 (older Android versions; blocked for system apps on Android 17)
+adb -s <serial> shell pm uninstall --user 0 <package>
+```
+
+### Option 3: PowerShell Runner (`-DirectAdb` Mode)
+
+Run [`Invoke-SamsungGalaxyDebloat.ps1`](Invoke-SamsungGalaxyDebloat.ps1) with `-DirectAdb` to apply packages directly via ADB without requiring Shizuku or Canta. Always run `-DryRun` first.
+
+For S26 Ultra and Tab S11, the `.psd1` configs load their package list directly from `presets/*.json` via `PresetPath` (single source of truth) and default to `-PackageAction Disable` for Android 17 compatibility. For Watch Ultra (Wear OS), packages remain in `configs/Samsung_Galaxy_Watch_Ultra.psd1` and direct ADB mode is used automatically.
+
+Prerequisites:
+
+- **ADB** in your `PATH`
+- **Developer Options** with USB Debugging or Wireless Debugging enabled
+- **PowerShell 5.1+** (uses `Import-PowerShellDataFile`)
+
 ```powershell
-@{
-    DeviceName = 'Galaxy S26 Ultra'
-    Packages = @(
-        @{
-            Name = 'com.facebook.system'
-            Action = 'Uninstall'
-            # Justification: Privacy and battery concerns
-            Justification = 'Privacy and battery concerns'
-        }
-    )
-}
+# Dry run (no Shizuku/Canta required)
+.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 -DirectAdb -DryRun
+
+# Apply (defaults to Disable for Canta presets; pass -PackageAction Uninstall on older Android)
+.\Invoke-SamsungGalaxyDebloat.ps1 -ConfigPath .\configs\Samsung_Galaxy_Tab_S11.psd1 -DirectAdb
 ```
 
 ## Reverting Changes
-If you accidentally remove a package, you can reinstall it using ADB:
-```powershell
-adb shell pm install-existing <package_name>
+
+```bash
+# Re-enable a disabled package
+adb -s <serial> shell pm enable <package>
+
+# Restore a previously uninstalled package
+adb -s <serial> shell cmd package install-existing <package>
+```
+
+## Repository Structure
+
+```text
+lib/       Shared PowerShell helper functions and constants
+presets/   Canta JSON presets (single source of truth for S26 Ultra and Tab S11)
+configs/   PowerShell .psd1 configs (reference PresetPath for S26U/Tab S11; Watch Ultra package list)
+docs/      Device guides, package rationale, and Do Not Touch lists
 ```
 
 ## Contributing
-New device configurations are welcome! Please add them to the `configs/` directory as `.psd1` files.
+
+Add device guides to `docs/`, Canta presets to `presets/`, and `.psd1` configs to `configs/`. Do not include personal information, carrier identifiers, device serial numbers, or IP addresses.

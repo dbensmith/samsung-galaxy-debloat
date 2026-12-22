@@ -1,0 +1,15 @@
+{
+  "name": "TabS11",
+  "description": "Samsung Galaxy Tab S11 debloat preset",
+  "version": "1.0",
+  "apps": [
+    { "packageName": "com.celsys.clipstudiopaint.googleplay" },
+    { "packageName": "com.goodnotes.android" },
+    { "packageName": "com.luma_touch.lumafusion" },
+    { "packageName": "notion.id" },
+    { "packageName": "com.facebook.services" },
+    { "packageName": "com.facebook.system" },
+    { "packageName": "com.samsung.android.arzone" },
+    { "packageName": "com.samsung.android.aremoji" }
+  ]
+}
