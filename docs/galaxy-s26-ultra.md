@@ -54,51 +54,7 @@ adb -s <serial> shell cmd package install-existing <package>
 
 ## Canta Preset
 
-Canta accepts `packageName` only (no comments and no per-app mode). This JSON matches [`presets/Galaxy_S26_Ultra.json`](../presets/Galaxy_S26_Ultra.json).
-
-```json
-{
-  "name": "S26U",
-  "description": "Samsung Galaxy S26 Ultra safe debloat preset (updated 2026-12-01)",
-  "createdDate": 1777501693236,
-  "version": "1.0",
-  "apps": [
-    { "packageName": "com.google.android.adservices.api" },
-    { "packageName": "com.google.android.apps.aiwallpapers" },
-    { "packageName": "com.samsung.android.mapsagent" },
-    { "packageName": "com.samsung.android.authfw" },
-    { "packageName": "com.samsung.android.samsungpassautofill" },
-    { "packageName": "com.samsung.android.privateaccesstokens" },
-    { "packageName": "com.samsung.android.aremojieditor" },
-    { "packageName": "com.sec.android.mimage.avatarstickers" },
-    { "packageName": "com.samsung.android.bixby.agent" },
-    { "packageName": "com.sec.android.app.chromecustomizations" },
-    { "packageName": "com.google.android.ondevicepersonalization.services" },
-    { "packageName": "com.android.providers.partnerbookmarks" },
-    { "packageName": "android.autoinstalls.config.samsung" },
-    { "packageName": "com.samsung.android.app.sketchbook" },
-    { "packageName": "com.samsung.android.app.camera.sticker.facearavatar.preload" },
-    { "packageName": "com.samsung.android.aremoji" },
-    { "packageName": "com.samsung.accessory.budsunitemgr" },
-    { "packageName": "com.android.hotwordenrollment.xgoogle" },
-    { "packageName": "com.samsung.android.knox.analytics.uploader" },
-    { "packageName": "com.google.android.feedback" },
-    { "packageName": "com.facebook.system" },
-    { "packageName": "com.facebook.services" },
-    { "packageName": "com.facebook.appmanager" },
-    { "packageName": "com.amazon.appmanager" },
-    { "packageName": "com.android.hotwordenrollment.okgoogle" },
-    { "packageName": "com.samsung.petservice" },
-    { "packageName": "com.samsung.android.app.omcagent" },
-    { "packageName": "com.samsung.safetyinformation" },
-    { "packageName": "com.sec.android.app.sbrowser" },
-    { "packageName": "com.samsung.android.samsungpass" },
-    { "packageName": "com.sec.android.app.setupwizardlegalprovider" },
-    { "packageName": "com.samsung.android.bixby.wakeup" },
-    { "packageName": "com.sec.android.diagmonagent" }
-  ]
-}
-```
+Canta accepts `packageName` only (no comments and no per-app mode). The canonical preset lives in [`presets/Galaxy_S26_Ultra.json`](../presets/Galaxy_S26_Ultra.json).
 
 ## Included Packages
 

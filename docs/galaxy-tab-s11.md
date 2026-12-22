@@ -58,25 +58,7 @@ adb -s <serial> shell cmd package install-existing <package>
 
 ## Canta Preset
 
-Canta accepts `packageName` only (no comments and no per-app mode). `com.samsung.android.fmm` is excluded; see [Do Not Touch](#do-not-touch). This JSON matches [`presets/Samsung_Galaxy_Tab_S11.json`](../presets/Samsung_Galaxy_Tab_S11.json).
-
-```json
-{
-  "name": "TabS11",
-  "description": "Samsung Galaxy Tab S11 debloat preset",
-  "version": "1.0",
-  "apps": [
-    { "packageName": "com.celsys.clipstudiopaint.googleplay" },
-    { "packageName": "com.goodnotes.android" },
-    { "packageName": "com.luma_touch.lumafusion" },
-    { "packageName": "notion.id" },
-    { "packageName": "com.facebook.services" },
-    { "packageName": "com.facebook.system" },
-    { "packageName": "com.samsung.android.arzone" },
-    { "packageName": "com.samsung.android.aremoji" }
-  ]
-}
-```
+Canta accepts `packageName` only (no comments and no per-app mode). `com.samsung.android.fmm` is excluded; see [Do Not Touch](#do-not-touch). The canonical preset lives in [`presets/Samsung_Galaxy_Tab_S11.json`](../presets/Samsung_Galaxy_Tab_S11.json).
 
 ## Included Packages
 

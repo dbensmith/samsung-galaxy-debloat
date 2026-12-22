@@ -55,57 +55,27 @@ Param(
     [switch]$VerboseOutput
 )
 
-$ShizukuPackage = "moe.shizuku.privileged.api"
-$CantaPackage   = "io.github.samolego.canta"
-
-function Test-AndroidPackageInstalled {
-    param(
-        [Parameter(Mandatory = $true)][string]$PackageName
-    )
-
-    $Out = adb shell pm path $PackageName 2>$null
-    return ($LASTEXITCODE -eq 0 -and ($Out -match "^package:"))
-}
-
-function Test-ShizukuRunning {
-    $Out = adb shell pidof shizuku_server 2>$null
-    return ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace("$Out"))
-}
-
-# 1. Validate Config File
-if (-not (Test-Path $ConfigPath)) {
-    Write-Error "Config file not found at: $ConfigPath"
-    exit 1
-}
-
-$ResolvedConfigPath = (Resolve-Path $ConfigPath).Path
-$ConfigDir = Split-Path $ResolvedConfigPath -Parent
+. (Join-Path $PSScriptRoot "lib\SamsungGalaxyDebloat.Common.ps1")
 
 Write-Host "--- Samsung Galaxy Debloat Tool ---" -ForegroundColor Cyan
-Write-Host "Loading configuration: $ResolvedConfigPath"
 
+# 1. Load config and optional Canta preset
 try {
-    $Config = Import-PowerShellDataFile -Path $ResolvedConfigPath
+    $Resolved = Resolve-DebloatConfig -ConfigPath $ConfigPath
 } catch {
-    Write-Error "Failed to parse .psd1 config: $_"
+    Write-Error $_
     exit 1
 }
 
+$Config = $Resolved.Config
+$PresetFullPath = $Resolved.PresetFullPath
+
+Write-Host "Loading configuration: $($Resolved.ConfigPath)"
 Write-Host "Target Device: $($Config.DeviceName)" -ForegroundColor Green
 
-# 2. Resolve Packages (Canta JSON preset takes precedence as single source of truth)
-$PresetFullPath = $null
 $Packages = @()
-
-if ($Config.PresetPath) {
-    $CandidatePreset = Join-Path $ConfigDir $Config.PresetPath
-    if (-not (Test-Path $CandidatePreset)) {
-        Write-Error "Preset file not found at: $CandidatePreset"
-        exit 1
-    }
-    $PresetFullPath = (Resolve-Path $CandidatePreset).Path
+if ($PresetFullPath) {
     Write-Host "Loading Canta preset: $PresetFullPath"
-
     try {
         $PresetData = Get-Content -Path $PresetFullPath -Raw | ConvertFrom-Json
     } catch {
@@ -128,32 +98,15 @@ if ($Config.PresetPath) {
 
 Write-Host "Packages loaded: $($Packages.Count)"
 
-# 3. Check for ADB
-$HasAdb = [bool](Get-Command "adb" -ErrorAction SilentlyContinue)
-$HasDevice = $false
-if (-not $HasAdb) {
-    if ($DryRun) {
-        Write-Warning "ADB command not found in PATH. Continuing in -DryRun mode."
-    } else {
-        Write-Error "ADB command not found. Please install Android Debug Bridge and add it to your PATH."
-        exit 1
-    }
-} else {
-    $Devices = @(adb devices | Select-String -Pattern "\tdevice$")
-    if ($Devices.Count -eq 0) {
-        if ($DryRun) {
-            Write-Warning "No devices connected via ADB. Continuing in -DryRun mode."
-        } else {
-            Write-Error "No devices connected via ADB. Connect your device and enable USB/Wireless Debugging."
-            exit 1
-        }
-    } else {
-        $HasDevice = $true
-        Write-Host "Connected Devices Found: $($Devices.Count)"
-    }
+# 2. Check ADB connectivity
+try {
+    $HasDevice = Test-AdbConnection -DryRun:$DryRun
+} catch {
+    Write-Error $_
+    exit 1
 }
 
-# 4. Canta Preset Mode (default when PresetPath exists and -DirectAdb is not set)
+# 3. Canta preset mode (default when PresetPath exists and -DirectAdb is not set)
 if ($PresetFullPath -and -not $DirectAdb) {
     Write-Host "`n--- Checking Shizuku & Canta Prerequisites ---" -ForegroundColor Yellow
     if ($DryRun) {
@@ -183,35 +136,9 @@ if ($PresetFullPath -and -not $DirectAdb) {
         Write-Host "Shizuku and Canta are installed, and Shizuku is running." -ForegroundColor Green
     }
 
-    $PresetFileName = Split-Path $PresetFullPath -Leaf
-    $RemotePresetPath = "/sdcard/Download/$PresetFileName"
-    Write-Host "`n--- Staging Canta Preset ---" -ForegroundColor Yellow
-    Write-Host "Preset: $PresetFullPath"
-
-    if ($DryRun) {
-        Write-Host "   [DRY RUN] adb push `"$PresetFullPath`" `"$RemotePresetPath`"" -ForegroundColor DarkGray
-        Write-Host "   [DRY RUN] Copy preset JSON to clipboard" -ForegroundColor DarkGray
-        Write-Host "   [DRY RUN] adb shell monkey -p $CantaPackage -c android.intent.category.LAUNCHER 1" -ForegroundColor DarkGray
-    } else {
-        $PushOut = adb push $PresetFullPath $RemotePresetPath 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "adb push failed: $PushOut"
-        } else {
-            Write-Host "   Pushed to $RemotePresetPath" -ForegroundColor Green
-        }
-
-        if (Get-Command "Set-Clipboard" -ErrorAction SilentlyContinue) {
-            Get-Content -Path $PresetFullPath -Raw | Set-Clipboard
-            Write-Host "   Preset JSON copied to clipboard." -ForegroundColor Green
-        }
-
-        adb shell monkey -p $CantaPackage -c android.intent.category.LAUNCHER 1 | Out-Null
-    }
-
-    Write-Host "`nCanta does not expose a CLI or intent API to apply presets headlessly." -ForegroundColor Cyan
-    Write-Host "In Canta, select: Presets > + > Import > Import from Clipboard, review packages, and apply." -ForegroundColor Cyan
+    Send-CantaPreset -PresetFullPath $PresetFullPath -DryRun:$DryRun
 } else {
-    # 5. Direct ADB Package Processing
+    # 4. Direct ADB package processing
     Write-Host "`n--- Processing Packages (Direct ADB) ---" -ForegroundColor Yellow
     foreach ($Pkg in $Packages) {
         $ActionStr = ""
@@ -250,7 +177,7 @@ if ($PresetFullPath -and -not $DirectAdb) {
     }
 }
 
-# 6. Process Settings
+# 5. Process Settings
 if ($Config.Settings) {
     Write-Host "`n--- Processing Settings ---" -ForegroundColor Yellow
 

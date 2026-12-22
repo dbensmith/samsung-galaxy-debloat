@@ -40,9 +40,7 @@ Param(
     [switch]$DryRun
 )
 
-$ShizukuPackage = "moe.shizuku.privileged.api"
-$CantaPackage   = "io.github.samolego.canta"
-$ShizukuStart   = "sh /storage/emulated/0/Android/data/$ShizukuPackage/start.sh"
+. (Join-Path $PSScriptRoot "lib\SamsungGalaxyDebloat.Common.ps1")
 
 function Get-LatestGitHubRelease {
     param(
@@ -57,70 +55,22 @@ function Get-LatestGitHubRelease {
     return Invoke-RestMethod -Uri $Uri -Headers $Headers
 }
 
-function Test-AndroidPackageInstalled {
-    param(
-        [Parameter(Mandatory = $true)][string]$PackageName
-    )
-
-    $Out = adb shell pm path $PackageName 2>$null
-    return ($LASTEXITCODE -eq 0 -and ($Out -match "^package:"))
-}
-
-function Test-ShizukuRunning {
-    $Out = adb shell pidof shizuku_server 2>$null
-    return ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace("$Out"))
-}
-
 Write-Host "--- Samsung Galaxy Debloat Bootstrap ---" -ForegroundColor Cyan
 
-# 1. Resolve optional preset path
-$PresetFullPath = $null
-if ($PresetPath) {
-    if (-not (Test-Path $PresetPath)) {
-        Write-Error "Preset file not found at: $PresetPath"
-        return
-    }
-    $PresetFullPath = (Resolve-Path $PresetPath).Path
-} elseif ($ConfigPath) {
-    if (-not (Test-Path $ConfigPath)) {
-        Write-Error "Config file not found at: $ConfigPath"
-        return
-    }
-    $ResolvedConfig = (Resolve-Path $ConfigPath).Path
-    $Config = Import-PowerShellDataFile -Path $ResolvedConfig
-    if ($Config.PresetPath) {
-        $Candidate = Join-Path (Split-Path $ResolvedConfig -Parent) $Config.PresetPath
-        if (-not (Test-Path $Candidate)) {
-            Write-Error "Preset file not found at: $Candidate"
-            return
-        }
-        $PresetFullPath = (Resolve-Path $Candidate).Path
-    }
+# 1. Resolve optional config/preset path
+try {
+    $Resolved = Resolve-DebloatConfig -ConfigPath $ConfigPath -PresetPath $PresetPath
+} catch {
+    Write-Error $_
+    exit 1
 }
 
 # 2. Check ADB connectivity
-$HasAdb = [bool](Get-Command "adb" -ErrorAction SilentlyContinue)
-$HasDevice = $false
-if (-not $HasAdb) {
-    if ($DryRun) {
-        Write-Warning "ADB command not found in PATH. Continuing in -DryRun mode."
-    } else {
-        Write-Error "ADB command not found. Please install Android Debug Bridge and add it to your PATH."
-        return
-    }
-} else {
-    $Devices = @(adb devices | Select-String -Pattern "\tdevice$")
-    if ($Devices.Count -eq 0) {
-        if ($DryRun) {
-            Write-Warning "No devices connected via ADB. Continuing in -DryRun mode."
-        } else {
-            Write-Error "No devices connected via ADB. Connect your device and enable USB/Wireless Debugging."
-            return
-        }
-    } else {
-        $HasDevice = $true
-        Write-Host "Connected Devices Found: $($Devices.Count)"
-    }
+try {
+    $HasDevice = Test-AdbConnection -DryRun:$DryRun
+} catch {
+    Write-Error $_
+    exit 1
 }
 
 # 3. Ensure Shizuku and Canta are installed
@@ -133,11 +83,7 @@ $DownloadDir = Join-Path ([System.IO.Path]::GetTempPath()) "samsung-galaxy-deblo
 
 Write-Host "`n--- Checking & Installing Apps ---" -ForegroundColor Yellow
 foreach ($App in $Apps) {
-    $Installed = $false
-    if ($HasDevice -and -not $Force) {
-        $Installed = Test-AndroidPackageInstalled -PackageName $App.Package
-    }
-
+    $Installed = $HasDevice -and (-not $Force) -and (Test-AndroidPackageInstalled -PackageName $App.Package)
     if ($Installed) {
         Write-Host "$($App.Label) ($($App.Package)): already installed." -ForegroundColor Green
         continue
@@ -148,18 +94,19 @@ foreach ($App in $Apps) {
         $Release = Get-LatestGitHubRelease -Repository $App.Repo
     } catch {
         Write-Error "Failed to query latest release for $($App.Repo): $_"
-        return
+        exit 1
     }
 
     $ApkAsset = $Release.assets | Where-Object { $_.name -like "*.apk" } | Select-Object -First 1
     if (-not $ApkAsset) {
         Write-Error "No APK asset found in latest release ($($Release.tag_name)) of $($App.Repo)."
-        return
+        exit 1
     }
 
-    $SumsAsset = $null
-    if ($App.VerifySums) {
-        $SumsAsset = $Release.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+    $SumsAsset = if ($App.VerifySums) {
+        $Release.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+    } else {
+        $null
     }
 
     $ApkPath = Join-Path $DownloadDir "$($Release.tag_name)-$($ApkAsset.name)"
@@ -182,7 +129,7 @@ foreach ($App in $Apps) {
         Invoke-WebRequest -Uri $ApkAsset.browser_download_url -OutFile $ApkPath
     } catch {
         Write-Error "Failed to download $($ApkAsset.browser_download_url): $_"
-        return
+        exit 1
     }
 
     if ($SumsAsset) {
@@ -195,7 +142,7 @@ foreach ($App in $Apps) {
                 $ActualHash = (Get-FileHash -Path $ApkPath -Algorithm SHA256).Hash.ToUpperInvariant()
                 if ($ActualHash -ne $ExpectedHash) {
                     Write-Error "SHA256 mismatch for $($ApkAsset.name). Expected $ExpectedHash, got $ActualHash."
-                    return
+                    exit 1
                 }
                 Write-Host "   SHA256 verified." -ForegroundColor Green
             } else {
@@ -210,7 +157,7 @@ foreach ($App in $Apps) {
     $InstallOut = adb install -r $ApkPath 2>&1
     if ($LASTEXITCODE -ne 0 -or ($InstallOut -notmatch "Success")) {
         Write-Error "Failed to install $($ApkAsset.name): $InstallOut"
-        return
+        exit 1
     }
     Write-Host "   SUCCESS" -ForegroundColor Green
 }
@@ -232,34 +179,8 @@ if ($DryRun) {
 }
 
 # 5. Stage optional preset and launch Canta
-if ($PresetFullPath) {
-    $PresetFileName = Split-Path $PresetFullPath -Leaf
-    $RemotePresetPath = "/sdcard/Download/$PresetFileName"
-    Write-Host "`n--- Staging Canta Preset ---" -ForegroundColor Yellow
-    Write-Host "Preset: $PresetFullPath"
-
-    if ($DryRun) {
-        Write-Host "   [DRY RUN] adb push `"$PresetFullPath`" `"$RemotePresetPath`"" -ForegroundColor DarkGray
-        Write-Host "   [DRY RUN] Copy preset JSON to clipboard" -ForegroundColor DarkGray
-        Write-Host "   [DRY RUN] adb shell monkey -p $CantaPackage -c android.intent.category.LAUNCHER 1" -ForegroundColor DarkGray
-    } else {
-        $PushOut = adb push $PresetFullPath $RemotePresetPath 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "adb push failed: $PushOut"
-        } else {
-            Write-Host "   Pushed to $RemotePresetPath" -ForegroundColor Green
-        }
-
-        if (Get-Command "Set-Clipboard" -ErrorAction SilentlyContinue) {
-            Get-Content -Path $PresetFullPath -Raw | Set-Clipboard
-            Write-Host "   Preset JSON copied to clipboard." -ForegroundColor Green
-        }
-
-        adb shell monkey -p $CantaPackage -c android.intent.category.LAUNCHER 1 | Out-Null
-    }
-
-    Write-Host "`nCanta does not expose a CLI or intent API to apply presets headlessly." -ForegroundColor Cyan
-    Write-Host "In Canta, select: Presets > + > Import > Import from Clipboard, review packages, and apply." -ForegroundColor Cyan
+if ($Resolved.PresetFullPath) {
+    Send-CantaPreset -PresetFullPath $Resolved.PresetFullPath -DryRun:$DryRun
 }
 
 Write-Host "`n--- Bootstrap Finished ---" -ForegroundColor Cyan

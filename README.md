@@ -77,6 +77,7 @@ adb -s <serial> shell cmd package install-existing <package>
 ## Repository Structure
 
 ```text
+lib/       Shared PowerShell helper functions and constants
 presets/   Canta JSON presets (single source of truth for S26 Ultra and Tab S11)
 configs/   PowerShell .psd1 configs (reference PresetPath for S26U/Tab S11; Watch Ultra package list)
 docs/      Device guides, package rationale, and Do Not Touch lists
